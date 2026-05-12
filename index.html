@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ohm's Law 3D Simulation</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-panel: rgba(255, 255, 255, 0.85);
+            --bg-panel-dark: rgba(30, 30, 36, 0.85);
+            --text-main: #1f2937;
+            --text-dark: #f3f4f6;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-yellow: #f59e0b;
+        }
+
+        body.dark-mode {
+            --bg-panel: var(--bg-panel-dark);
+            --text-main: var(--text-dark);
+            background: #121212;
+            color: var(--text-dark);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            user-select: none;
+            background: #f8fafc;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        /* UI Overlays */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 10;
+            pointer-events: none; /* Let clicks pass through to canvas */
+        }
+
+        .panel {
+            pointer-events: auto; /* Re-enable clicks on panels */
+            background: var(--bg-panel);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            color: var(--text-main);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        body.dark-mode .panel {
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Controls Panel */
+        #controls-panel {
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            width: 320px;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+        }
+
+        /* Top Panel - Title */
+        #top-panel {
+            position: absolute;
+            left: 20px;
+            top: 20px;
+            pointer-events: auto;
+        }
+
+        h1 {
+            font-size: 24px;
+            font-weight: 800;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, var(--primary), #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        h2, h3 {
+            font-size: 16px;
+            margin-top: 16px;
+            margin-bottom: 8px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #6b7280;
+        }
+
+        body.dark-mode h2, body.dark-mode h3 {
+            color: #9ca3af;
+        }
+
+        /* Sliders */
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .value-badge {
+            background: var(--primary);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: bold;
+            font-family: 'Orbitron', monospace;
+        }
+
+        input[type=range] {
+            width: 100%;
+            -webkit-appearance: none;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+
+        body.dark-mode input[type=range]::-webkit-slider-runnable-track {
+            background: #374151;
+        }
+
+        /* Buttons */
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: var(--primary);
+            color: white;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 10px;
+        }
+
+        button:hover {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+        }
+
+        button.outline {
+            background: transparent;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+
+        body.dark-mode button.outline {
+            color: #818cf8;
+            border-color: #818cf8;
+        }
+
+        button.outline:hover {
+            background: rgba(79, 70, 229, 0.1);
+        }
+
+        /* Toggle Switch */
+        .switch-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            padding: 12px;
+            background: rgba(0,0,0,0.05);
+            border-radius: 8px;
+        }
+
+        body.dark-mode .switch-container {
+            background: rgba(255,255,255,0.05);
+        }
+
+        .switch-label {
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--accent-red);
+            transition: 0.3s;
+        }
+
+        .status-dot.on {
+            background: var(--accent-green);
+            box-shadow: 0 0 10px var(--accent-green);
+        }
+
+        /* Tooltip */
+        #tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 20;
+            font-weight: 500;
+        }
+
+        /* Messages / Alerts */
+        #message-box {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 24px;
+            border-radius: 8px;
+            background: var(--accent-green);
+            color: white;
+            font-weight: 600;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s, transform 0.3s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+
+        .message-visible {
+            opacity: 1 !important;
+            transform: translate(-50%, -10px) !important;
+        }
+
+        /* Gamification Status */
+        #gamification-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            max-width: 300px;
+            pointer-events: auto;
+            display: none;
+        }
+
+        /* Math Display */
+        .formula-card {
+            background: #1e1e24;
+            color: #fff;
+            padding: 16px;
+            border-radius: 8px;
+            text-align: center;
+            font-family: 'Orbitron', monospace;
+            font-size: 18px;
+            margin-bottom: 16px;
+            border: 2px solid #333;
+        }
+
+        body.dark-mode .formula-card {
+            background: #000;
+            border-color: #222;
+        }
+
+        .formula-highlight {
+            color: var(--accent-yellow);
+            font-weight: bold;
+        }
+
+        /* Loading Screen */
+        #loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: #fff;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s;
+        }
+
+        body.dark-mode #loader {
+            background: #121212;
+            color: #fff;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(79, 70, 229, 0.2);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s infinite linear;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+    </style>
+</head>
+<body class="dark-mode">
+
+    <!-- Loading Screen -->
+    <div id="loader">
+        <div class="spinner"></div>
+        <h2>Loading Simulation...</h2>
+    </div>
+
+    <!-- Tooltip -->
+    <div id="tooltip">Tooltip</div>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer">
+        
+        <!-- Header -->
+        <div id="top-panel" class="panel">
+            <h1>Ohm's Law Lab</h1>
+            <p style="font-size: 14px; opacity: 0.8;">Interactive 3D Physics Simulation</p>
+        </div>
+
+        <!-- Controls Panel -->
+        <div id="controls-panel" class="panel">
+            
+            <div class="switch-container">
+                <div class="switch-label">
+                    <div id="circuit-dot" class="status-dot"></div>
+                    Circuit Power
+                </div>
+                <!-- Main Switch logic triggered by 3D or UI button, we'll use a button here -->
+                <button id="btn-power" style="width: auto; margin: 0; padding: 6px 12px; background: var(--accent-red);">Turn ON</button>
+            </div>
+
+            <div class="formula-card">
+                <div id="formula-display">
+                    <span id="f-V">V</span> = <span id="f-I">I</span> × <span id="f-R">R</span>
+                </div>
+                <div style="font-size: 14px; margin-top: 10px; color: #a1a1aa;" id="calc-display">
+                    0.00A = 0V / 10Ω
+                </div>
+            </div>
+
+            <h3>Controls</h3>
+            
+            <div class="control-group">
+                <div class="control-header">
+                    <label>Voltage (V)</label>
+                    <span id="val-V" class="value-badge">12 V</span>
+                </div>
+                <input type="range" id="slider-V" min="1" max="20" step="0.1" value="12">
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <label>Resistance (R)</label>
+                    <span id="val-R" class="value-badge">10 Ω</span>
+                </div>
+                <input type="range" id="slider-R" min="1" max="100" step="1" value="10">
+            </div>
+
+            <hr style="border:0; border-top: 1px solid rgba(128,128,128,0.2); margin: 20px 0;">
+            
+            <h3>Learning Modes</h3>
+            <button id="btn-guide">Start Guided Tour</button>
+            <button id="btn-challenge" class="outline">Random Challenge</button>
+            
+            <hr style="border:0; border-top: 1px solid rgba(128,128,128,0.2); margin: 20px 0;">
+
+            <h3>Settings</h3>
+            <button id="btn-theme" class="outline">Toggle Light/Dark Theme</button>
+            <button id="btn-reset" class="outline" style="border-color: #ef4444; color: #ef4444;">Reset Lab</button>
+        </div>
+
+        <!-- Gamification / Guide Panel -->
+        <div id="gamification-panel" class="panel">
+            <h3 id="game-title" style="margin-top: 0; color: var(--primary);">Challenge Mode</h3>
+            <p id="game-desc" style="font-size: 14px; margin-bottom: 10px;">Set the resistance so current becomes 2A when Voltage is 10V.</p>
+            <div id="game-progress" style="font-size: 12px; font-weight: bold; color: var(--accent-yellow); margin-bottom: 10px;"></div>
+            <button id="btn-game-check">Check Answer</button>
+            <button id="btn-game-exit" class="outline">Exit Mode</button>
+        </div>
+
+        <!-- Global Message Box -->
+        <div id="message-box">Action completed successfully!</div>
+
+    </div>
+
+    <!-- 3D Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- Import Maps for Three.js (CDN) -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <!-- Main Logic -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+        import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+
+        // ==========================================
+        // STATE MANAGEMENT
+        // ==========================================
+        const state = {
+            voltage: 12,
+            resistance: 10,
+            current: 0,
+            isPowerOn: false,
+            mode: 'free', // 'free', 'challenge', 'guided'
+            challengeComplete: false,
+            targetCurrent: null,
+            targetVoltage: null,
+            targetResistance: null,
+            guideStep: 0
+        };
+
+        // UI Elements
+        const ui = {
+            valV: document.getElementById('val-V'),
+            valR: document.getElementById('val-R'),
+            sliderV: document.getElementById('slider-V'),
+            sliderR: document.getElementById('slider-R'),
+            btnPower: document.getElementById('btn-power'),
+            dot: document.getElementById('circuit-dot'),
+            fV: document.getElementById('f-V'),
+            fI: document.getElementById('f-I'),
+            fR: document.getElementById('f-R'),
+            calcDisp: document.getElementById('calc-display'),
+            msgBox: document.getElementById('message-box'),
+            tooltip: document.getElementById('tooltip'),
+            loader: document.getElementById('loader'),
+            btnTheme: document.getElementById('btn-theme'),
+            btnReset: document.getElementById('btn-reset'),
+            btnChallenge: document.getElementById('btn-challenge'),
+            btnGuide: document.getElementById('btn-guide'),
+            gamePanel: document.getElementById('gamification-panel'),
+            gameTitle: document.getElementById('game-title'),
+            gameDesc: document.getElementById('game-desc'),
+            btnGameCheck: document.getElementById('btn-game-check'),
+            btnGameExit: document.getElementById('btn-game-exit')
+        };
+
+        let msgTimeout;
+        const showMessage = (msg, isError = false) => {
+            ui.msgBox.textContent = msg;
+            ui.msgBox.style.backgroundColor = isError ? 'var(--accent-red)' : 'var(--accent-green)';
+            ui.msgBox.classList.add('message-visible');
+            clearTimeout(msgTimeout);
+            msgTimeout = setTimeout(() => {
+                ui.msgBox.classList.remove('message-visible');
+            }, 3000);
+        };
+
+        // ==========================================
+        // THREE.JS SCENE SETUP
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x121212, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 15, 25);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 - 0.1; // lock below ground
+        controls.minDistance = 5;
+        controls.maxDistance = 50;
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        dirLight.position.set(10, 20, 10);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.bias = -0.001;
+        scene.add(dirLight);
+
+        // Interactable Objects Array for Raycasting
+        const interactables = [];
+
+        // Models References
+        const models = {};
+
+        // Helper to create grid texture
+        const createGridTexture = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#2a2a35';
+            context.fillRect(0, 0, 512, 512);
+            context.strokeStyle = '#3a3a45';
+            context.lineWidth = 2;
+            for(let i=0; i<512; i+=64) {
+                context.beginPath(); context.moveTo(i, 0); context.lineTo(i, 512); context.stroke();
+                context.beginPath(); context.moveTo(0, i); context.lineTo(512, i); context.stroke();
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(10, 10);
+            return tex;
+        };
+
+        // Define Materials
+        const mats = {
+            table: new THREE.MeshStandardMaterial({ color: 0x444444, map: createGridTexture(), roughness: 0.8, metalness: 0.1 }),
+            wire: new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.5, metalness: 0.8 }),
+            batteryBody: new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.3, metalness: 0.5 }),
+            batteryPos: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.2, metalness: 0.1 }),
+            resistorBody: new THREE.MeshStandardMaterial({ color: 0xd9ba8c, roughness: 0.9, metalness: 0 }),
+            meterBg: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 }),
+            bulbGlass: new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.9, opacity: 1, transparent: true, roughness: 0.1, ior: 1.5 }),
+            bulbBase: new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.9, roughness: 0.2 }),
+            switchBase: new THREE.MeshStandardMaterial({ color: 0x333333 }),
+            switchArm: new THREE.MeshStandardMaterial({ color: 0xcc0000, metalness: 0.5, roughness: 0.4 })
+        };
+
+        // 1. Table
+        const tableGeo = new THREE.BoxGeometry(30, 0.5, 20);
+        const table = new THREE.Mesh(tableGeo, mats.table);
+        table.position.y = -0.25;
+        table.receiveShadow = true;
+        scene.add(table);
+
+        // Circuit Placement Layout
+        // Battery: Left (-8, 0, 0)
+        // Switch: Bottom (-4, 0, 5)
+        // Resistor: Right (8, 0, 0)
+        // Ammeter: Top Right (4, 0, -5)
+        // Voltmeter: Parallel to Resistor (8, 0, 4)
+        // Bulb: Top Left (-4, 0, -5)
+
+        // Utility: Create Text Sprite wrapper
+        function createMeterCanvas(width, height) {
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            return { canvas, ctx };
+        }
+        function updateMeterDisplay(meter, valStr, unitStr, label, color, maxValue) {
+            const ctx = meter.userData.ctx;
+            const canvas = meter.userData.canvas;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // bg
+            ctx.fillStyle = '#111';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // border
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 5;
+            ctx.strokeRect(0,0, canvas.width, canvas.height);
+
+            // Analog Arc
+            ctx.beginPath();
+            ctx.arc(canvas.width/2, canvas.height - 5, canvas.width/2 - 40, Math.PI, 0);
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 6;
+            ctx.stroke();
+
+            // value
+            ctx.font = 'bold 36px Orbitron, monospace';
+            ctx.fillStyle = color;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(valStr + unitStr, canvas.width/2, canvas.height - 15);
+            
+            // label
+            ctx.font = '20px Inter, sans-serif';
+            ctx.fillStyle = '#888';
+            ctx.textBaseline = 'top';
+            ctx.fillText(label, canvas.width/2, 10);
+
+            // Needle
+            const val = parseFloat(valStr);
+            const ratio = Math.min(1, Math.max(0, val / maxValue));
+            const angle = Math.PI - (ratio * Math.PI);
+            const length = canvas.width/2 - 45;
+
+            ctx.beginPath();
+            ctx.moveTo(canvas.width/2, canvas.height - 5);
+            ctx.lineTo(
+                canvas.width/2 + Math.cos(angle) * length,
+                canvas.height - 5 - Math.sin(angle) * length
+            );
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            // Needle pivot
+            ctx.beginPath();
+            ctx.arc(canvas.width/2, canvas.height - 5, 6, 0, Math.PI*2);
+            ctx.fillStyle = '#aaa';
+            ctx.fill();
+
+            meter.material.map.needsUpdate = true;
+        }
+
+        // --- Build Components ---
+        
+        // A. Battery
+        const batteryGrp = new THREE.Group();
+        batteryGrp.position.set(-8, 0.5, 0);
+        const batCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 4, 32), mats.batteryBody);
+        batCyl.rotation.x = Math.PI / 2;
+        batCyl.castShadow = true;
+        batteryGrp.add(batCyl);
+        const batPos = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 4.2, 32), mats.batteryPos);
+        batPos.rotation.x = Math.PI / 2;
+        batteryGrp.add(batPos);
+        
+        // Voltage Glow
+        const batGlowGeo = new THREE.CylinderGeometry(1.7, 1.7, 3.8, 32);
+        const batGlowMat = new THREE.MeshBasicMaterial({ color: 0x4f46e5, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending });
+        models.batteryGlow = new THREE.Mesh(batGlowGeo, batGlowMat);
+        models.batteryGlow.rotation.x = Math.PI/2;
+        batteryGrp.add(models.batteryGlow);
+
+        const batBox = new THREE.Mesh(new THREE.BoxGeometry(4,4,5), new THREE.MeshBasicMaterial({visible:false}));
+        batBox.userData = { name: "Battery", desc: "Provides Voltage (V) to push electrons." };
+        batteryGrp.add(batBox);
+        interactables.push(batBox);
+        models.batteryGrp = batteryGrp;
+        scene.add(batteryGrp);
+
+        // B. Resistor
+        const resGrp = new THREE.Group();
+        resGrp.position.set(8, 0.5, 0);
+        const resBody = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 4, 32), mats.resistorBody);
+        resBody.rotation.z = Math.PI / 2;
+        resBody.castShadow = true;
+        resGrp.add(resBody);
+        
+        // Heat glow
+        const heatMat = new THREE.MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0, blending: THREE.AdditiveBlending });
+        models.resistorHeat = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 3.8, 32), heatMat);
+        models.resistorHeat.rotation.z = Math.PI/2;
+        resGrp.add(models.resistorHeat);
+
+        // Bands
+        const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.2, 32), new THREE.MeshBasicMaterial({color:0xff0000})); b1.rotation.z=Math.PI/2; b1.position.x=-1; resGrp.add(b1);
+        const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.2, 32), new THREE.MeshBasicMaterial({color:0x00ff00})); b2.rotation.z=Math.PI/2; b2.position.x=0; resGrp.add(b2);
+        const b3 = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.2, 32), new THREE.MeshBasicMaterial({color:0x0000ff})); b3.rotation.z=Math.PI/2; b3.position.x=1; resGrp.add(b3);
+        
+        // Dial
+        const dial = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.5, 16), mats.batteryBody);
+        dial.position.y = 1;
+        models.resistorDial = dial;
+        resGrp.add(dial);
+        
+        const resBox = new THREE.Mesh(new THREE.BoxGeometry(5,4,3), new THREE.MeshBasicMaterial({visible:false}));
+        resBox.userData = { name: "Variable Resistor", desc: "Opposes current flow. Adjusts Resistance (Ω)." };
+        resGrp.add(resBox);
+        interactables.push(resBox);
+        scene.add(resGrp);
+
+        // C. Meters Factory
+        function createMeter(name, desc, color) {
+            const grp = new THREE.Group();
+            const box = new THREE.Mesh(new THREE.BoxGeometry(3, 1, 2), mats.meterBg);
+            box.castShadow = true;
+            grp.add(box);
+            
+            const scrGrp = new THREE.Group();
+            scrGrp.position.y = 0.51;
+            scrGrp.rotation.x = -Math.PI/2;
+            const { canvas, ctx } = createMeterCanvas(256, 128);
+            const tex = new THREE.CanvasTexture(canvas);
+            const scrMat = new THREE.MeshBasicMaterial({ map: tex });
+            const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.8), scrMat);
+            screen.userData = { canvas, ctx };
+            scrGrp.add(screen);
+            grp.add(scrGrp);
+
+            const hitBox = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.5, 2.2), new THREE.MeshBasicMaterial({visible:false}));
+            hitBox.userData = { name, desc };
+            interactables.push(hitBox);
+            grp.add(hitBox);
+
+            return { grp, screen };
+        }
+
+        const ammeterObj = createMeter("Ammeter", "Measures Current (I) in Amperes.", "#10b981");
+        ammeterObj.grp.position.set(4, 0.5, -5);
+        scene.add(ammeterObj.grp);
+        models.ammeterScreen = ammeterObj.screen;
+
+        const voltmeterObj = createMeter("Voltmeter", "Measures Voltage Drop (V) across resistor.", "#4f46e5");
+        voltmeterObj.grp.position.set(8, 0.5, 4);
+        scene.add(voltmeterObj.grp);
+        models.voltmeterScreen = voltmeterObj.screen;
+
+        // D. Bulb
+        const bulbGrp = new THREE.Group();
+        bulbGrp.position.set(-4, 0.5, -5);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 16), mats.bulbBase);
+        bulbGrp.add(base);
+        const glass = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 32), mats.bulbGlass);
+        glass.position.y = 1;
+        bulbGrp.add(glass);
+        const filamentMat = new THREE.MeshBasicMaterial({color:0xffd700});
+        models.filament = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6), filamentMat);
+        models.filament.position.y = 1;
+        bulbGrp.add(models.filament);
+        
+        models.bulbLight = new THREE.PointLight(0xffaa00, 0, 20);
+        models.bulbLight.position.y = 1;
+        models.bulbLight.castShadow = true;
+        bulbGrp.add(models.bulbLight);
+
+        const bulbBox = new THREE.Mesh(new THREE.BoxGeometry(3,4,3), new THREE.MeshBasicMaterial({visible:false}));
+        bulbBox.position.y = 1;
+        bulbBox.userData = { name: "Light Bulb", desc: "Brightness indicates Current magnitude." };
+        bulbGrp.add(bulbBox);
+        interactables.push(bulbBox);
+        scene.add(bulbGrp);
+
+        // E. Switch
+        const switchGrp = new THREE.Group();
+        switchGrp.position.set(-4, 0.5, 5);
+        const sBase = new THREE.Mesh(new THREE.BoxGeometry(2, 0.5, 3), mats.switchBase);
+        switchGrp.add(sBase);
+        models.switchArm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 2.5), mats.switchArm);
+        models.switchArm.position.set(0, 0.4, 0);
+        // hinge at z=-1
+        models.switchArm.geometry.translate(0, 0, 1.25);
+        models.switchArm.position.z = -1.25;
+        // raised angle (OFF)
+        models.switchArm.rotation.x = -Math.PI/6; 
+        switchGrp.add(models.switchArm);
+        
+        const switchBox = new THREE.Mesh(new THREE.BoxGeometry(3,2,4), new THREE.MeshBasicMaterial({visible:false}));
+        switchBox.userData = { name: "Switch", desc: "Click or use UI to toggle circuit." };
+        switchGrp.add(switchBox);
+        interactables.push(switchBox);
+        scene.add(switchGrp);
+
+        // F. Wires & Path for Electrons
+        // Wires path: 
+        // Battery(-8,0) -> Bulb(-4,-5) -> Ammeter(4,-5) -> Resistor(8,0) -> Switch(-4,5) -> Battery(-8,0)
+        // Voltmeter connected across Resistor: (8,-2) -> (10,4) -> (8,2) -> ignoring complex routing, just straight wires
+        
+        const wirePoints = [
+            new THREE.Vector3(-8, 0.1, 2), // Battery Pos
+            new THREE.Vector3(-8, 0.1, 5),
+            new THREE.Vector3(-4, 0.1, 5), // Switch
+            new THREE.Vector3(8, 0.1, 5),  // to Resistor bottom
+            new THREE.Vector3(8, 0.1, 2),  // Resistor
+            new THREE.Vector3(8, 0.1, -2), // Resistor top
+            new THREE.Vector3(8, 0.1, -5), // to Ammeter
+            new THREE.Vector3(4, 0.1, -5), // Ammeter
+            new THREE.Vector3(-4, 0.1, -5),// Bulb
+            new THREE.Vector3(-8, 0.1, -5),// to Battery Neg
+            new THREE.Vector3(-8, 0.1, -2) // Battery Neg
+        ];
+        
+        const wireCurve = new THREE.CatmullRomCurve3(wirePoints, false, 'catmullrom', 0.1);
+        const wireTube = new THREE.TubeGeometry(wireCurve, 100, 0.15, 8, false);
+        const wireMesh = new THREE.Mesh(wireTube, mats.wire);
+        scene.add(wireMesh);
+
+        // Voltmeter parallel wires
+        const vp1 = [new THREE.Vector3(8, 0.1, -2), new THREE.Vector3(10, 0.1, -2), new THREE.Vector3(10, 0.1, 4), new THREE.Vector3(8, 0.1, 4)];
+        const vWire1 = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vp1), 20, 0.05, 8), new THREE.MeshStandardMaterial({color:0xff0000}));
+        scene.add(vWire1);
+        const vp2 = [new THREE.Vector3(8, 0.1, 2), new THREE.Vector3(6, 0.1, 2), new THREE.Vector3(6, 0.1, 4), new THREE.Vector3(8, 0.1, 4)];
+        const vWire2 = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vp2), 20, 0.05, 8), new THREE.MeshStandardMaterial({color:0x000000}));
+        scene.add(vWire2);
+
+        // H. Floating 3D Formula Panel
+        const formulaGrp = new THREE.Group();
+        formulaGrp.position.set(0, 10, -3);
+        
+        const fBoardGeo = new THREE.PlaneGeometry(12, 4);
+        const fBoardMat = new THREE.MeshBasicMaterial({color: 0x1e1e24, side: THREE.DoubleSide});
+        const fBoard = new THREE.Mesh(fBoardGeo, fBoardMat);
+        
+        const fBorderGeo = new THREE.EdgesGeometry(fBoardGeo);
+        const fBorderMat = new THREE.LineBasicMaterial({color: 0x4f46e5, linewidth: 2});
+        const fBorder = new THREE.LineSegments(fBorderGeo, fBorderMat);
+        formulaGrp.add(fBoard);
+        formulaGrp.add(fBorder);
+
+        const { canvas: fCanvas, ctx: fCtx } = createMeterCanvas(1200, 400);
+        const fTex = new THREE.CanvasTexture(fCanvas);
+        const fScreen = new THREE.Mesh(new THREE.PlaneGeometry(11.8, 3.8), new THREE.MeshBasicMaterial({map: fTex, transparent: true}));
+        fScreen.position.z = 0.01;
+        formulaGrp.add(fScreen);
+        models.formulaScreen = { mesh: fScreen, canvas: fCanvas, ctx: fCtx, texture: fTex };
+
+        scene.add(formulaGrp);
+
+        // I. Animated Electrons
+        const particlesCount = 60;
+        const electronsTemp = new THREE.Object3D();
+        const electronGeo = new THREE.SphereGeometry(0.15, 8, 8);
+        const electronMat = new THREE.MeshBasicMaterial({color: 0x60a5fa});
+        models.electrons = new THREE.InstancedMesh(electronGeo, electronMat, particlesCount);
+        scene.add(models.electrons);
+        const electronProgress = new Float32Array(particlesCount);
+        for(let i=0; i<particlesCount; i++) {
+            electronProgress[i] = i / particlesCount;
+        }
+
+        // ==========================================
+        // SIMULATION LOGIC
+        // ==========================================
+        function updateSimulation() {
+            // Read UI
+            state.voltage = parseFloat(ui.sliderV.value);
+            state.resistance = parseFloat(ui.sliderR.value);
+
+            // Ohm's Law
+            // V = I * R => I = V / R
+            if (state.isPowerOn) {
+                state.current = state.voltage / state.resistance;
+            } else {
+                state.current = 0;
+            }
+
+            // Update UI text
+            ui.valV.textContent = state.voltage.toFixed(1) + " V";
+            ui.valR.textContent = state.resistance.toFixed(1) + " Ω";
+            
+            ui.fV.textContent = state.voltage.toFixed(1) + "V";
+            ui.fR.textContent = state.resistance.toFixed(1) + "Ω";
+            ui.fI.textContent = state.current.toFixed(2) + "A";
+            
+            ui.calcDisp.textContent = `${state.current.toFixed(2)}A = ${state.voltage.toFixed(1)}V / ${state.resistance.toFixed(1)}Ω`;
+
+            // Update Meters
+            updateMeterDisplay(models.ammeterScreen, state.current.toFixed(2), " A", "CURRENT", "#10b981", 20);
+            updateMeterDisplay(models.voltmeterScreen, state.isPowerOn ? state.voltage.toFixed(1) : "0.0", " V", "VOLTAGE", "#4f46e5", 25);
+
+            // Update 3D Formula Board
+            const fCtx = models.formulaScreen.ctx;
+            const fCanvas = models.formulaScreen.canvas;
+            fCtx.clearRect(0, 0, fCanvas.width, fCanvas.height);
+            fCtx.fillStyle = '#1e1e24';
+            fCtx.fillRect(0, 0, fCanvas.width, fCanvas.height);
+            
+            fCtx.textAlign = 'center';
+            fCtx.textBaseline = 'middle';
+            
+            fCtx.fillStyle = '#cbd5e1';
+            fCtx.font = 'bold 60px Orbitron, monospace';
+            fCtx.fillText(`V = I × R`, fCanvas.width/2, fCanvas.height/2 - 80);
+            
+            fCtx.font = 'bold 90px Orbitron, monospace';
+            fCtx.fillStyle = '#4f46e5';
+            fCtx.fillText((state.isPowerOn ? state.voltage.toFixed(1) : "0.0") + "V", fCanvas.width/2 - 300, fCanvas.height/2 + 60);
+            
+            fCtx.fillStyle = '#ffffff';
+            fCtx.fillText('=', fCanvas.width/2 - 100, fCanvas.height/2 + 60);
+
+            fCtx.fillStyle = '#10b981';
+            fCtx.fillText(state.current.toFixed(2) + "A", fCanvas.width/2 + 100, fCanvas.height/2 + 60);
+
+            fCtx.fillStyle = '#ffffff';
+            fCtx.fillText('×', fCanvas.width/2 + 280, fCanvas.height/2 + 60);
+
+            fCtx.fillStyle = '#f59e0b';
+            fCtx.fillText(state.resistance.toFixed(1) + "Ω", fCanvas.width/2 + 480, fCanvas.height/2 + 60);
+
+            models.formulaScreen.texture.needsUpdate = true;
+
+            // Battery Glow
+            models.batteryGlow.material.opacity = (state.voltage / 20) * 0.8;
+
+            // Resistor Heat
+            let I_ratio = state.current / 20; // 20V/1ohm = 20A max
+            models.resistorHeat.material.opacity = Math.min(1, I_ratio * 1.5);
+            
+            // Resistor dial twist
+            models.resistorDial.rotation.y = (state.resistance / 100) * Math.PI * 2;
+
+            // Bulb brightness
+            models.bulbLight.intensity = Math.min(100, state.current * 10);
+            models.bulbLight.color.setHSL(0.15, 1, 0.5 + Math.min(0.5, state.current * 0.1));
+            models.filament.material.color.setHSL(0.15, 1, 0.2 + Math.min(0.8, state.current * 0.2));
+
+            // Switch Graphic
+            models.switchArm.rotation.x = THREE.MathUtils.lerp(
+                models.switchArm.rotation.x, 
+                state.isPowerOn ? 0 : -Math.PI/6, 
+                0.2
+            );
+
+            // Toggle UI button
+            ui.btnPower.textContent = state.isPowerOn ? "Turn OFF" : "Turn ON";
+            ui.btnPower.style.backgroundColor = state.isPowerOn ? 'var(--accent-green)' : 'var(--accent-red)';
+            ui.dot.className = "status-dot " + (state.isPowerOn ? "on" : "");
+
+            checkGamification();
+        }
+
+        const togglePower = () => {
+            state.isPowerOn = !state.isPowerOn;
+            updateSimulation();
+        };
+
+        ui.btnPower.addEventListener('click', togglePower);
+        ui.sliderV.addEventListener('input', updateSimulation);
+        ui.sliderR.addEventListener('input', updateSimulation);
+
+        // Set initial
+        updateSimulation();
+
+        // ==========================================
+        // GAMIFICATION / GUIDED MODE
+        // ==========================================
+        function enterChallenge() {
+            state.mode = 'challenge';
+            // Generate a puzzle
+            const targetV = Math.floor(Math.random() * 15) + 5; // 5-20
+            const targetI = Math.floor(Math.random() * 4) + 1;  // 1-5A
+            const targetR = targetV / targetI; 
+            
+            // Just for simplicity we'll frame it to find Resistance
+            if (targetR % 1 !== 0) {
+                return enterChallenge(); // reroll for integer resistance
+            }
+
+            state.targetVoltage = targetV;
+            state.targetCurrent = targetI;
+            state.targetResistance = targetR;
+
+            ui.sliderV.value = targetV;
+            ui.sliderV.disabled = true; // lock V
+            state.isPowerOn = true;
+
+            ui.gamePanel.style.display = 'block';
+            ui.gameTitle.textContent = "Challenge!";
+            ui.gameDesc.innerHTML = `Set Resistance so Current becomes <b>${targetI}A</b> when Voltage is <b>${targetV}V</b>.`;
+            ui.btnGameCheck.style.display = 'block';
+            
+            updateSimulation();
+            showMessage(`Challenge started! Find R for I=${targetI}A`, false);
+        }
+
+        function checkGamification() {
+            if (state.mode !== 'challenge') return;
+            
+            const currentI = parseFloat(state.current.toFixed(2));
+            if (currentI == state.targetCurrent) {
+                // Done
+                ui.gameDesc.innerHTML = `<span style="color:var(--accent-green)">Success! ${state.targetVoltage}V / ${state.targetResistance}Ω = ${state.targetCurrent}A</span>`;
+            }
+        }
+
+        ui.btnGameCheck.addEventListener('click', () => {
+            const currentI = parseFloat(state.current.toFixed(2));
+            if (currentI == state.targetCurrent) {
+                showMessage("Correct! Great job!", false);
+                setTimeout(exitMode, 3000);
+            } else {
+                showMessage("Not quite! Remember: R = V / I", true);
+            }
+        });
+
+        function enterGuide() {
+            state.mode = 'guided';
+            state.guideStep = 0;
+            state.isPowerOn = false;
+            ui.sliderV.disabled = true;
+            ui.sliderR.disabled = true;
+            ui.gamePanel.style.display = 'block';
+            ui.btnGameCheck.style.display = 'block';
+            ui.btnGameCheck.textContent = "Next Step";
+            nextGuideStep();
+        }
+
+        const guideContent = [
+            { t: "Welcome!", d: "Let's explore Ohm's Law. It defines how Voltage, Current, and Resistance interact." },
+            { t: "Voltage (V)", d: "The battery provides <b>Voltage</b>, which is the 'push' that moves electrons.", f: () => { ui.sliderV.value = 15; state.isPowerOn = false; } },
+            { t: "Resistance (R)", d: "The resistor provides <b>Resistance</b>, opposing the flow. Let's set it to 10Ω.", f: () => { ui.sliderR.value = 10; state.isPowerOn = false; } },
+            { t: "Current (I)", d: "When we turn the switch ON, the 'push' creates a flow of electrons called <b>Current</b>.", f: () => { state.isPowerOn = true; } },
+            { t: "The Formula", d: "Notice V = I × R.<br>15 = 1.5 × 10.<br>Increase Resistance, and Current drops!", f: () => { ui.sliderR.value = 30; } }
+        ];
+
+        function nextGuideStep() {
+            if (state.guideStep >= guideContent.length) {
+                showMessage("Guide completed! Free mode unlocked.");
+                exitMode();
+                return;
+            }
+            const step = guideContent[state.guideStep];
+            ui.gameTitle.textContent = `Step ${state.guideStep + 1}: ${step.t}`;
+            ui.gameDesc.innerHTML = step.d;
+            if (step.f) step.f();
+            updateSimulation();
+            state.guideStep++;
+            if (state.guideStep === guideContent.length) {
+               ui.btnGameCheck.textContent = "Finish Guide"; 
+            }
+        }
+
+        ui.btnGameCheck.addEventListener('click', () => {
+            if (state.mode === 'guided') {
+                nextGuideStep();
+            }
+        });
+
+        function exitMode() {
+            state.mode = 'free';
+            ui.sliderV.disabled = false;
+            ui.sliderR.disabled = false;
+            ui.gamePanel.style.display = 'none';
+            ui.btnGameCheck.textContent = "Check Answer";
+            updateSimulation();
+        }
+
+        ui.btnChallenge.addEventListener('click', enterChallenge);
+        ui.btnGuide.addEventListener('click', enterGuide);
+        ui.btnGameExit.addEventListener('click', exitMode);
+        
+        ui.btnReset.addEventListener('click', () => {
+            exitMode();
+            ui.sliderV.value = 12;
+            ui.sliderR.value = 10;
+            state.isPowerOn = false;
+            updateSimulation();
+            showMessage("Lab Reset!");
+        });
+
+        ui.btnTheme.addEventListener('click', () => {
+            document.body.classList.toggle('dark-mode');
+            const isDark = document.body.classList.contains('dark-mode');
+            scene.fog.color.setHex(isDark ? 0x121212 : 0xf8fafc);
+            scene.background = new THREE.Color(isDark ? 0x121212 : 0xf8fafc);
+        });
+
+        // ==========================================
+        // RAYCASTING FOR TOOLTIPS (HOVER)
+        // ==========================================
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            if (e.clientX > window.innerWidth - 320 && e.clientY < window.innerHeight) {
+                ui.tooltip.style.opacity = 0;
+                return; // Over UI panel
+            }
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(interactables);
+
+            if (intersects.length > 0) {
+                const obj = intersects[0].object.userData;
+                if (obj.name) {
+                    ui.tooltip.innerHTML = `<strong>${obj.name}</strong><br><span style="font-size:12px;opacity:0.8">${obj.desc}</span>`;
+                    ui.tooltip.style.left = e.clientX + 15 + 'px';
+                    ui.tooltip.style.top = e.clientY + 15 + 'px';
+                    ui.tooltip.style.opacity = 1;
+                }
+            } else {
+                ui.tooltip.style.opacity = 0;
+            }
+        });
+
+        window.addEventListener('mousedown', (e) => {
+            if (e.clientX > window.innerWidth - 320) return;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(interactables);
+            if (intersects.length > 0 && intersects[0].object.userData.name === 'Switch') {
+                togglePower();
+            }
+        });
+
+
+        // ==========================================
+        // ANIMATION LOOP
+        // ==========================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            controls.update();
+
+            // Animate Electrons
+            if (state.current > 0) {
+                const speed = state.current * 0.15; // scalar
+                for(let i=0; i<particlesCount; i++) {
+                    electronProgress[i] = (electronProgress[i] + speed * dt) % 1.0;
+                    const pos = wireCurve.getPointAt(electronProgress[i]);
+                    // add slight wobble
+                    const wobble = Math.sin(time * 10 + i) * 0.05;
+                    pos.y += wobble;
+                    
+                    electronsTemp.position.copy(pos);
+                    electronsTemp.updateMatrix();
+                    models.electrons.setMatrixAt(i, electronsTemp.matrix);
+                }
+                models.electrons.instanceMatrix.needsUpdate = true;
+                models.electrons.visible = true;
+            } else {
+                models.electrons.visible = false;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // ==========================================
+        // RESIZE HANDLER
+        // ==========================================
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ==========================================
+        // INITIALIZE
+        // ==========================================
+        // Fake loader
+        setTimeout(() => {
+            ui.loader.style.opacity = 0;
+            setTimeout(() => {
+                ui.loader.style.display = 'none';
+                animate();
+                showMessage("Welcome to Ohm's Law Lab!");
+            }, 500);
+        }, 1500);
+
+    </script>
+</body>
+</html>
